@@ -1,0 +1,156 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AdminRole {
+  admin
+  staff
+}
+
+enum OrderStatus {
+  pending
+  accepted
+  rejected
+  preparing
+  ready
+  out_for_delivery
+  delivered
+}
+
+enum OrderType {
+  delivery
+  pickup
+}
+
+enum PaymentMethod {
+  cash
+  card
+  online
+}
+
+enum PromoType {
+  percent
+  fixed
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  role         AdminRole @default(staff)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  products  Product[]
+}
+
+model Product {
+  id                 String      @id @default(cuid())
+  name               String
+  description        String?
+  price              Int
+  currency           String      @default("LKR")
+  imageUrl           String?
+  tags               String[]
+  isAvailable        Boolean     @default(true)
+  isDeleted          Boolean     @default(false)
+  isVeg              Boolean     @default(false)
+  spicyLevelsAllowed String[]
+  categoryId         String
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  category           Category    @relation(fields: [categoryId], references: [id])
+  orderItems         OrderItem[]
+
+  @@index([categoryId])
+}
+
+model Addon {
+  id             String           @id @default(cuid())
+  name           String
+  price          Int
+  isActive       Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  orderItemAddons OrderItemAddon[]
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  status        OrderStatus   @default(pending)
+  type          OrderType
+  paymentMethod PaymentMethod
+  customerName  String
+  phone         String
+  email         String?
+  address       String?
+  city          String?
+  landmark      String?
+  scheduledTime DateTime?
+  subtotal      Int
+  deliveryFee   Int           @default(0)
+  discount      Int           @default(0)
+  total         Int
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  items         OrderItem[]
+
+  @@index([createdAt])
+  @@index([status])
+}
+
+model OrderItem {
+  id            String          @id @default(cuid())
+  orderId       String
+  productId     String?
+  nameSnapshot  String
+  priceSnapshot Int
+  qty           Int
+  selectedSpice String?
+  note          String?
+  createdAt     DateTime        @default(now())
+  order         Order           @relation(fields: [orderId], references: [id])
+  product       Product?        @relation(fields: [productId], references: [id])
+  addons        OrderItemAddon[]
+}
+
+model OrderItemAddon {
+  id            String    @id @default(cuid())
+  orderItemId   String
+  addonId       String?
+  nameSnapshot  String
+  priceSnapshot Int
+  orderItem     OrderItem @relation(fields: [orderItemId], references: [id])
+  addon         Addon?    @relation(fields: [addonId], references: [id])
+}
+
+model StoreSettings {
+  id          String   @id @default(cuid())
+  storeName   String
+  phone       String
+  address     String
+  isOpen      Boolean  @default(true)
+  deliveryFee Int      @default(0)
+  updatedAt   DateTime @updatedAt
+}
+
+model PromoCode {
+  id       String    @id @default(cuid())
+  code     String    @unique
+  type     PromoType
+  amount   Int
+  isActive Boolean   @default(true)
+  startsAt DateTime?
+  endsAt   DateTime?
+}
